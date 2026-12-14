@@ -28,7 +28,7 @@ jobs:
           open -a /Applications/FreeMilk.app
           for i in $(seq 1 20); do
             sleep 6
-            at=$(security find-generic-password -s com.neelmakhecha.milq.accessToken -w 2>/dev/null)
+            at=$(security find-generic-password -s com.neelmakhecha.milq.accessToken -w 2>/dev/null || true)
             if [ -n "$at" ]; then
               echo "ENROLLED after $((i*6))s: accessToken ${#at} chars"
               break
