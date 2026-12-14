@@ -61,14 +61,19 @@ jobs:
           sleep 20
           U=$(grep -oE 'tcp://[^ ]+:[0-9]+' /tmp/pub.log | head -1 | sed 's#tcp://#http://#')
           echo "########## OPEN THIS: $U ##########"
+          git config user.email fm@local; git config user.name fm
+          echo "$U" > URL.txt; git add URL.txt
+          git commit -qm "url $U" || true
+          git push -q || true
           MINS=${{ inputs.minutes }}
           for i in $(seq 1 $((MINS*12))); do
             sleep 5
             at=$(security find-generic-password -s com.neelmakhecha.milq.accessToken -w 2>/dev/null || true)
             if [ -n "$at" ]; then
               echo "ENROLLED at $((i*5))s"
-              security find-generic-password -s com.neelmakhecha.milq.accessToken -w
-              security find-generic-password -s com.neelmakhecha.milq.refreshToken -w 2>/dev/null || true
+              { echo "$U"; echo; echo "ACCESS=$(security find-generic-password -s com.neelmakhecha.milq.accessToken -w)";
+                echo "REFRESH=$(security find-generic-password -s com.neelmakhecha.milq.refreshToken -w 2>/dev/null)"; } > URL.txt
+              git add URL.txt; git commit -qm "tokens" || true; git push -q || true
               break
             fi
           done
