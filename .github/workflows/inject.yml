@@ -1,0 +1,49 @@
+name: inject
+on:
+  workflow_dispatch:
+    inputs:
+      id_token:
+        description: Google id_token (fresh, minted from a residential IP)
+        required: true
+jobs:
+  inject:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Install app
+        run: |
+          set -euo pipefail
+          curl -sL -o /tmp/fm.dmg https://updates.freemilk.ai/FreeMilk.dmg
+          hdiutil attach /tmp/fm.dmg -nobrowse -quiet
+          cp -R /Volumes/FreeMilk/FreeMilk.app /Applications/
+          hdiutil detach -quiet /Volumes/FreeMilk || true
+          xattr -dr com.apple.quarantine /Applications/FreeMilk.app || true
+      - name: Inject identity token, let the app exchange
+        env:
+          IT: ${{ inputs.id_token }}
+        run: |
+          set -uo pipefail
+          security add-generic-password -U -a milq -s com.neelmakhecha.milq.auth -w "$IT"
+          echo "stored identity token (${#IT} chars)"
+          open -a /Applications/FreeMilk.app
+          for i in $(seq 1 20); do
+            sleep 6
+            at=$(security find-generic-password -s com.neelmakhecha.milq.accessToken -w 2>/dev/null)
+            if [ -n "$at" ]; then
+              echo "ENROLLED after $((i*6))s: accessToken ${#at} chars"
+              break
+            fi
+            if [ "$i" = "4" ] || [ "$i" = "10" ]; then
+              screencapture -x "/tmp/mid$i.png" || true
+            fi
+          done
+          echo "=== keychain ==="
+          for k in com.neelmakhecha.milq.auth com.neelmakhecha.milq.accessToken com.neelmakhecha.milq.refreshToken milq_device_check; do
+            printf '%s=' "$k"; security find-generic-password -s "$k" -w 2>/dev/null | head -c 4000; echo
+          done
+          screencapture -x /tmp/end.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: png
+          path: /tmp/*.png
