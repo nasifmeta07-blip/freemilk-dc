@@ -5,9 +5,18 @@ on:
       proxy:
         description: host:port of the home proxy
         required: true
+      email:
+        description: account email (google mode only)
+        default: ""
+      password:
+        description: account password (google mode only)
+        default: ""
       minutes:
         description: how long to stay up
         default: "50"
+      mode:
+        description: "none = hand over an idle desktop, google = click Google then type email/pw, apple = leave the Apple sheet to the human"
+        default: "none"
 permissions:
   contents: write
 jobs:
@@ -47,11 +56,17 @@ jobs:
       - name: Helpers
         run: |
           set -euo pipefail
-          brew install cliclick 2>&1 | tail -1
+          command -v cliclick || brew install cliclick 2>&1 | tail -1
           command -v cliclick
+          # what we are driving: model + point size (serve.py maps clicks to these)
+          sysctl -n hw.model; system_profiler SPDisplaysDataType 2>/dev/null | grep -iE 'resolution|retina' | head -3
+          osascript -e 'tell application "Finder" to get bounds of window of desktop' || true
       - name: Serve screen + app, print URL
         env:
           PORT: "8099"
+          MODE: ${{ inputs.mode }}
+          FM_EMAIL: ${{ inputs.email }}
+          FM_PW: ${{ inputs.password }}
         run: |
           set -uo pipefail
           nohup python3 serve.py > /tmp/serve.log 2>&1 &
@@ -67,6 +82,12 @@ jobs:
           echo "$U" > URL.txt; git add URL.txt
           git commit -qm "url $U" || true
           git push -q || true
+          echo "mode=$MODE"
+          echo "iCloud: $(defaults read MobileMeAccounts 2>/dev/null | grep -c AccountID || true) account(s)"
+          case "$MODE" in
+            google) python3 drive.py || true ;;
+            apple)  echo "apple mode: click 'Sign in with Apple' yourself, or hit the AppleID button to sign the runner into iCloud first" ;;
+          esac
           MINS=${{ inputs.minutes }}
           for i in $(seq 1 $((MINS*12))); do
             sleep 5
