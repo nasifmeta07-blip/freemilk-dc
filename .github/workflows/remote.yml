@@ -87,7 +87,11 @@ jobs:
           echo "iCloud: $(defaults read MobileMeAccounts 2>/dev/null | grep -c AccountID || true) account(s)"
           case "$MODE" in
             google) python3 drive.py || true ;;
-            apple)  echo "apple mode: click 'Sign in with Apple' yourself, or hit the AppleID button to sign the runner into iCloud first" ;;
+            apple)  echo "== apple mode =="
+                    brew install defaultbrowser 2>&1 | tail -1 || true
+                    defaultbrowser chrome 2>&1 | tail -2 || true
+                    echo "default browser now:"; defaultbrowser 2>/dev/null | grep -E '^ *\*' || true
+                    echo "click 'Sign in with Apple'. If a page comes up blank, press the 'Chrome' button." ;;
           esac
           MINS=${{ inputs.minutes }}
           for i in $(seq 1 $((MINS*12))); do

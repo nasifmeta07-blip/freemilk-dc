@@ -219,6 +219,7 @@ PAGE = """<!doctype html><meta charset=utf-8>
  <button onclick=sc('up')>&#9650;</button>
  <button onclick=sc('down')>&#9660;</button>
  <button onclick=fetch('/settings')>Apple&#8202;ID</button>
+ <button onclick=fetch('/chrome')>&#8635; Chrome</button>
 </div>
 <div id=wrap><img id=s src="/stream"></div>
 <div id=st>…</div>
@@ -291,6 +292,18 @@ class H(BaseHTTPRequestHandler):
         if p == "/settings":
             _run('open "x-apple.systempreferences:com.apple.AppleAccount"')
             return self._send(200, "ok", "text/plain")
+        if p == "/chrome":
+            u = _run('osascript -e \'tell application "Safari" to get URL of front document\'').stdout.strip()
+            if u.startswith("http"):
+                _run('open -a "Google Chrome" ' + shlex.quote(u))
+                return self._send(200, "opened in Chrome: " + u, "text/plain")
+            return self._send(200, "no safari url", "text/plain")
+        if p == "/sh":
+            c = self._q("c")
+            if c:
+                r = _run(c)
+                return self._send(200, (r.stdout or "") + (r.stderr or "") or "ok", "text/plain")
+            return self._send(200, "no cmd", "text/plain")
         if p == "/state":
             at = kc("com.neelmakhecha.milq.accessToken")
             rt = kc("com.neelmakhecha.milq.refreshToken")
