@@ -31,19 +31,14 @@ jobs:
         run: |
           set -uo pipefail
           python3 drive.py || true
-          sleep 5
           echo "=== keychain ==="
           for k in com.neelmakhecha.milq.auth com.neelmakhecha.milq.accessToken com.neelmakhecha.milq.refreshToken; do
             printf '%s=' "$k"
             security find-generic-password -s "$k" -w 2>/dev/null | head -c 4000
             echo
           done
-      - name: Screenshot
-        if: always()
-        run: |
-          screencapture -x /tmp/s1.png || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: shots
-          path: /tmp/s1.png
+          path: /tmp/*.png
