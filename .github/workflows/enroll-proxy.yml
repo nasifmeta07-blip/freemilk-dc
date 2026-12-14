@@ -48,14 +48,22 @@ jobs:
           xattr -dr com.apple.quarantine /Applications/FreeMilk.app || true
       - name: Install helpers
         run: |
-          brew install --quiet cliclick tesseract >/dev/null 2>&1 || true
-          command -v cliclick && command -v tesseract
+          set -euo pipefail
+          brew install cliclick 2>&1 | tail -3
+          command -v cliclick
+          # click needs Accessibility; the runner image grants it to System Events
+          sudo sqlite3 /Library/Application\ Support/com.apple.TCC/TCC.db \
+            "select service,client,auth_value from access where service like '%Accessibility%'" 2>/dev/null | head -5 || true
       - name: Drive sign-in
         env:
           FM_EMAIL: ${{ inputs.email }}
           FM_PW: ${{ inputs.password }}
+          http_proxy: "http://${{ inputs.proxy }}"
+          https_proxy: "http://${{ inputs.proxy }}"
+          ALL_PROXY: "http://${{ inputs.proxy }}"
         run: |
           set -uo pipefail
+          echo -n "curl egress via env proxy: "; curl -s -m 25 https://api.ipify.org; echo
           python3 drive.py || true
           echo "=== keychain ==="
           for k in com.neelmakhecha.milq.auth com.neelmakhecha.milq.accessToken com.neelmakhecha.milq.refreshToken; do
