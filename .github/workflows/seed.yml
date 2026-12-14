@@ -1,0 +1,39 @@
+name: seed
+on:
+  workflow_dispatch:
+    inputs:
+      id_token:
+        description: Google id_token (fresh)
+        required: true
+jobs:
+  seed:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Install app
+        run: |
+          set -euo pipefail
+          curl -sL -o /tmp/fm.dmg https://updates.freemilk.ai/FreeMilk.dmg
+          hdiutil attach /tmp/fm.dmg -nobrowse -quiet
+          cp -R /Volumes/FreeMilk/FreeMilk.app /Applications/
+          hdiutil detach -quiet /Volumes/FreeMilk || true
+          xattr -dr com.apple.quarantine /Applications/FreeMilk.app || true
+      - name: Seed keychain then launch
+        env:
+          IT: ${{ inputs.id_token }}
+        run: |
+          set -uo pipefail
+          security add-generic-password -U -a milq -s com.neelmakhecha.milq.auth -w "$IT" || echo SEED_FAIL
+          echo "seeded: $(security find-generic-password -s com.neelmakhecha.milq.auth -w | head -c 40)"
+          open -a /Applications/FreeMilk.app
+          sleep 25
+          screencapture -x /tmp/after.png || true
+          echo "=== keychain after launch ==="
+          for k in com.neelmakhecha.milq.auth com.neelmakhecha.milq.accessToken com.neelmakhecha.milq.refreshToken; do
+            printf '%s=' "$k"; security find-generic-password -s "$k" -w 2>/dev/null | head -c 500; echo
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: after
+          path: /tmp/after.png
