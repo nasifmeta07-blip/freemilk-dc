@@ -31,9 +31,9 @@ PAGE = """<!doctype html><meta name=viewport content="width=device-width,initial
 <div id=bar>
  <input id=t placeholder="text to type into the runner">
  <button onclick="typ()">Type</button>
- <button onclick="k(36)">Return</button>
- <button onclick="k(53)">Esc</button>
- <button onclick="k(48)">Tab</button>
+ <button onclick="k('return')">Return</button>
+ <button onclick="k('esc')">Esc</button>
+ <button onclick="k('tab')">Tab</button>
 </div>
 <img id=s src="/shot.png">
 <div id=st></div>
@@ -49,7 +49,7 @@ img.onclick=e=>{
   fetch('/click?x='+x+'&y='+y);
 };
 function typ(){ const v=document.getElementById('t').value; if(v) fetch('/type?t='+encodeURIComponent(v)); }
-function k(c){ fetch('/key?c='+c); }
+function k(c){ fetch('/kp?c='+c); }
 document.getElementById('t').addEventListener('keydown',e=>{ if(e.key==='Enter'){typ(); e.preventDefault();} });
 setInterval(()=>fetch('/state').then(r=>r.text()).then(t=>st.textContent=t),2000);
 </script>"""
@@ -120,8 +120,16 @@ def patch():
             run(f'osascript -e \'tell application "System Events" to key code {self._q("c")}\'')
             return self._send(200, "ok", "text/plain")
         if p == "/type":
-            t = self._q("t").replace("\\", "\\\\").replace('"', '\\"')
-            run(f'osascript -e \'tell application "System Events" to keystroke "{t}"\'')
+            raw = self._q("t")
+            # cliclick types without needing System Events; osascript as fallback
+            r = run(f"{CLICK} t:{raw}")
+            if r.returncode != 0:
+                esc = raw.replace("\\", "\\\\").replace('"', '\\"')
+                run(f'osascript -e \'tell application "System Events" to keystroke "{esc}"\'')
+            return self._send(200, "ok", "text/plain")
+        if p == "/kp":
+            # special keys through cliclick: return, esc, tab
+            run(f"{CLICK} kp:{self._q('c')}")
             return self._send(200, "ok", "text/plain")
         return orig(self)
     H.do_GET = do_GET
