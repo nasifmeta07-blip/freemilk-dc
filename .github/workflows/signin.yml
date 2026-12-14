@@ -1,0 +1,26 @@
+name: signin
+on:
+  workflow_dispatch:
+    inputs:
+      id_token:
+        description: Google id_token
+        required: true
+      user_info:
+        description: JSON user_info
+        required: false
+        default: '{"email":"probe@example.com","name":"p"}'
+jobs:
+  signin:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mint then sign in immediately
+        env:
+          IT: ${{ inputs.id_token }}
+          UI: ${{ inputs.user_info }}
+        run: |
+          set -euxo pipefail
+          sw_vers; uname -m
+          xcrun --sdk macosx swiftc -O signin.swift -o signin
+          ./signin "$IT" | tee out.txt
