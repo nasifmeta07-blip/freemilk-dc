@@ -1,0 +1,49 @@
+name: enroll
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: burner google email
+        required: true
+      password:
+        description: burner google password
+        required: true
+jobs:
+  enroll:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install app + playwright
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --break-system-packages playwright
+          curl -sL -o /tmp/fm.dmg https://updates.freemilk.ai/FreeMilk.dmg
+          hdiutil attach /tmp/fm.dmg -nobrowse -quiet
+          cp -R /Volumes/FreeMilk/FreeMilk.app /Applications/
+          hdiutil detach -quiet /Volumes/FreeMilk || true
+          xattr -dr com.apple.quarantine /Applications/FreeMilk.app || true
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /Applications/FreeMilk.app/Contents/Info.plist
+      - name: Drive sign-in
+        env:
+          FM_EMAIL: ${{ inputs.email }}
+          FM_PW: ${{ inputs.password }}
+        run: |
+          set -uo pipefail
+          python3 drive.py || true
+          sleep 5
+          echo "=== keychain ==="
+          for k in com.neelmakhecha.milq.auth com.neelmakhecha.milq.accessToken com.neelmakhecha.milq.refreshToken; do
+            printf '%s=' "$k"
+            security find-generic-password -s "$k" -w 2>/dev/null | head -c 4000
+            echo
+          done
+      - name: Screenshot
+        if: always()
+        run: |
+          screencapture -x /tmp/s1.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: /tmp/s1.png
