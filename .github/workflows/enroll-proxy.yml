@@ -49,7 +49,7 @@ jobs:
       - name: Install helpers
         run: |
           set -euo pipefail
-          brew install cliclick 2>&1 | tail -3
+          brew install cliclick tesseract 2>&1 | tail -2
           command -v cliclick
           # click needs Accessibility; the runner image grants it to System Events
           sudo sqlite3 /Library/Application\ Support/com.apple.TCC/TCC.db \
