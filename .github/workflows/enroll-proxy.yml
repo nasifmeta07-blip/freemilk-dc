@@ -1,0 +1,68 @@
+name: enroll-proxy
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        required: true
+      password:
+        required: true
+      proxy:
+        description: host:port of the home proxy
+        required: true
+jobs:
+  enroll:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trust mitm CA
+        run: |
+          set -euo pipefail
+          sudo security add-trusted-cert -d -r trustRoot \
+            -k /Library/Keychains/System.keychain mitm-ca.pem
+          echo ca-ok
+      - name: Set system proxy
+        env:
+          PX: ${{ inputs.proxy }}
+        run: |
+          set -uo pipefail
+          H="${PX%%:*}"; P="${PX##*:}"
+          netsetup=/usr/sbin/networksetup
+          $netsetup -listallnetworkservices | tail -n +2 | sed 's/^\*//' | while read -r svc; do
+            [ -z "$svc" ] && continue
+            $netsetup -setwebproxy "$svc" "$H" "$P" || true
+            $netsetup -setsecurewebproxy "$svc" "$H" "$P" || true
+            $netsetup -setwebproxystate "$svc" on || true
+            $netsetup -setsecurewebproxystate "$svc" on || true
+            echo "proxied: $svc"
+          done
+          sleep 2
+          echo -n "egress: "; curl -s -m 25 https://api.ipify.org; echo
+      - name: Install app
+        run: |
+          set -euo pipefail
+          curl -sL -o /tmp/fm.dmg https://updates.freemilk.ai/FreeMilk.dmg
+          hdiutil attach /tmp/fm.dmg -nobrowse -quiet
+          cp -R /Volumes/FreeMilk/FreeMilk.app /Applications/
+          hdiutil detach -quiet /Volumes/FreeMilk || true
+          xattr -dr com.apple.quarantine /Applications/FreeMilk.app || true
+      - name: Install helpers
+        run: |
+          brew install --quiet cliclick tesseract >/dev/null 2>&1 || true
+          command -v cliclick && command -v tesseract
+      - name: Drive sign-in
+        env:
+          FM_EMAIL: ${{ inputs.email }}
+          FM_PW: ${{ inputs.password }}
+        run: |
+          set -uo pipefail
+          python3 drive.py || true
+          echo "=== keychain ==="
+          for k in com.neelmakhecha.milq.auth com.neelmakhecha.milq.accessToken com.neelmakhecha.milq.refreshToken; do
+            printf '%s=' "$k"; security find-generic-password -s "$k" -w 2>/dev/null | head -c 4000 || true; echo
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: /tmp/*.png
