@@ -30,8 +30,11 @@ def ocr_log(tag):
     print(f"  screen[{tag}]: {t[:220]}", flush=True)
 
 
-def chrome():
-    run('osascript -e \'tell application "Google Chrome" to activate\'')
+def browser():
+    # the default browser on the runner is Safari; a "Chrome is downloaded"
+    # dialog can sit on top of it, so Escape is sent first
+    run('osascript -e \'tell application "System Events" to key code 53\'')
+    run('osascript -e \'tell application "Safari" to activate\'')
 
 
 def type_text(s):
@@ -53,7 +56,7 @@ def main():
 
     # the browser opens the consent page; give it time, then work inside Chrome
     time.sleep(15)
-    chrome()
+    browser()
     time.sleep(3)
     shot("02_google_page")
     ocr_log("02_google_page")
@@ -64,7 +67,7 @@ def main():
     enter()
     print("typed email", flush=True)
     time.sleep(10)
-    chrome()
+    browser()
     shot("03_after_email")
     ocr_log("03_after_email")
 
@@ -74,20 +77,20 @@ def main():
     enter()
     print("typed password", flush=True)
     time.sleep(8)
-    chrome()
+    browser()
     shot("04_after_password")
     ocr_log("04_after_password")
 
     # consent screens / phone-prompt: Enter advances the focused button
-    for i in range(40):
+    for i in range(60):
         if kc("com.neelmakhecha.milq.accessToken"):
             print(f"SUCCESS after {i*5}s", flush=True)
             shot("05_ok")
             return 0
-        chrome()
+        browser()
         enter()
-        time.sleep(5)
-        if i % 4 == 0:
+        time.sleep(3)
+        if i % 8 == 0:
             shot(f"06_poll{i}")
             ocr_log(f"06_poll{i}")
     shot("07_final")

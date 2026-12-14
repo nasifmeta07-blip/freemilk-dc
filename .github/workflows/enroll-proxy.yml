@@ -12,7 +12,7 @@ on:
 jobs:
   enroll:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Trust mitm CA
@@ -46,6 +46,7 @@ jobs:
           cp -R /Volumes/FreeMilk/FreeMilk.app /Applications/
           hdiutil detach -quiet /Volumes/FreeMilk || true
           xattr -dr com.apple.quarantine /Applications/FreeMilk.app || true
+          xattr -dr com.apple.quarantine "/Applications/Google Chrome.app" 2>/dev/null || true
       - name: Install helpers
         run: |
           set -euo pipefail
