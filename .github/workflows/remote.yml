@@ -59,7 +59,8 @@ jobs:
           command -v cliclick || brew install cliclick 2>&1 | tail -1
           command -v cliclick
           # what we are driving: model + point size (serve.py maps clicks to these)
-          sysctl -n hw.model; system_profiler SPDisplaysDataType 2>/dev/null | grep -iE 'resolution|retina' | head -3
+          sysctl -n hw.model
+          system_profiler SPDisplaysDataType 2>/dev/null | grep -iE 'resolution|retina' | head -3 || true
           osascript -e 'tell application "Finder" to get bounds of window of desktop' || true
       - name: Serve screen + app, print URL
         env:
