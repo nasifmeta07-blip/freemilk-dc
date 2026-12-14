@@ -1,0 +1,35 @@
+name: signin2
+on:
+  workflow_dispatch:
+    inputs:
+      id_token:
+        description: Google id_token
+        required: true
+jobs:
+  s:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mint inside an app bundle then post
+        env:
+          IT: ${{ inputs.id_token }}
+        run: |
+          set -uo pipefail
+          mkdir -p D.app/Contents/MacOS
+          cat > D.app/Contents/Info.plist <<'PL'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleIdentifier</key><string>ai.milq.mobile</string>
+          <key>CFBundleExecutable</key><string>D</string>
+          <key>CFBundleName</key><string>FreeMilk</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>2.5.0</string>
+          <key>CFBundleVersion</key><string>250</string>
+          <key>LSMinimumSystemVersion</key><string>26.0</string>
+          </dict></plist>
+          PL
+          xcrun --sdk macosx swiftc -O signin.swift -o D.app/Contents/MacOS/D
+          codesign --force --deep -s - D.app
+          ./D.app/Contents/MacOS/D "$IT" | tee out.txt
